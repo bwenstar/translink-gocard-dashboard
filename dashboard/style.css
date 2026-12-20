@@ -72,7 +72,9 @@ p { margin: 2px 0 0; }
 .muted { color: var(--ink-2); font-size: 13px; }
 
 .page-head, .filters, main { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
-.page-head { padding-top: 20px; padding-bottom: 12px; }
+.page-head { padding-top: 20px; padding-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sync { display: flex; align-items: center; gap: 10px; flex-shrink: 0; max-width: 50%; }
+.sync .muted { text-align: right; overflow-wrap: anywhere; }
 .demo-banner {
   max-width: 1248px; margin: 0 auto 12px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
   background: color-mix(in srgb, var(--s1) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--s1) 35%, transparent);
@@ -96,6 +98,7 @@ button, input, select {
 }
 button { cursor: pointer; }
 button:hover { background: var(--wash); }
+button:disabled { cursor: progress; opacity: .7; }
 button.on { border-color: var(--s1); box-shadow: inset 0 0 0 1px var(--s1); font-weight: 600; }
 button.ghost { border-color: transparent; background: none; color: var(--ink-2); }
 .filter-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }

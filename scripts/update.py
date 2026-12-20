@@ -152,11 +152,17 @@ def new_rows(out):
     return sum(map(int, found)) if found else None
 
 
-def write_dashboard_status(path, result):
-    """The last run's outcome for the dashboard header. Messages and card labels only, no trips."""
+def dashboard_status(result):
+    """The part of a run's result the dashboard may see: messages and card labels only, no trips."""
     keep = ("started", "finished", "ok", "step", "kind", "message", "new_rows")
     status = {k: result.get(k) for k in keep}
     status["cards"] = [{k: c.get(k) for k in ("card", "label", "ok", "kind")} for c in result.get("cards", [])]
+    return status
+
+
+def write_dashboard_status(path, result):
+    """The last run's outcome for the dashboard header (dashboard/status.js)."""
+    status = dashboard_status(result)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("window.UPDATE_STATUS = " + json.dumps(status, ensure_ascii=False) + ";\n")
 

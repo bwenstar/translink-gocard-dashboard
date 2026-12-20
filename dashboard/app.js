@@ -1036,6 +1036,59 @@
     else $("#subtitle").textContent += ` · updated ${ago}`;
   }
 
+  // "Sync now": only when the page is served by scripts/serve.py, which runs update.py on request.
+  // Opened from disk, or in the demo, the status request fails and the button never appears.
+  async function setupSync() {
+    if (D.demo || location.protocol === "file:") return;
+    const api = "api/sync";
+    let s;
+    try {
+      const r = await fetch(api, { cache: "no-store" });
+      if (!r.ok || !(r.headers.get("Content-Type") || "").includes("json")) return;
+      s = await r.json();
+    } catch { return; }
+    const btn = el("button", { type: "button", id: "sync", title: "Download new trips from go card online and rebuild the dashboard" });
+    const msg = el("span", { class: "muted", id: "syncMsg", "aria-live": "polite" });
+    $(".page-head").append(el("div", { class: "sync" }, msg, btn));
+    const show = (s) => {
+      btn.disabled = s.running;
+      btn.textContent = s.running ? "Syncing…" : "Sync now";
+      if (s.running) msg.textContent = s.progress || "Starting…";
+    };
+    const done = (s) => {
+      show(s);
+      const mine = s.last && s.started && s.last.started >= s.started; // update.py wrote a result for this run
+      msg.textContent = mine ? s.last.message : s.progress || "Finished.";
+      if (mine) setTimeout(() => location.reload(), 1500); // new data.js, and status.js for the header
+    };
+    const poll = async () => {
+      for (let misses = 0; misses < 5;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        try {
+          s = await (await fetch(api, { cache: "no-store" })).json();
+          misses = 0;
+        } catch { misses++; continue; }
+        if (!s.running) return done(s);
+        show(s);
+      }
+      msg.textContent = "Lost contact with the server.";
+      btn.disabled = false;
+    };
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      msg.textContent = "Starting…";
+      try {
+        const r = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        s = await r.json();
+        if (r.ok || r.status === 409) { show(s); poll(); return; }
+        msg.textContent = s.error || `Couldn't start (HTTP ${r.status}).`;
+      } catch { msg.textContent = "Couldn't reach the server."; }
+      btn.disabled = false;
+    });
+    show(s);
+    if (s.running) poll();
+  }
+
   if (D.demo) {
     const link = el("a", { href: D.repo ? `https://github.com/${D.repo}` : "https://github.com/", text: "see the project on GitHub" });
     $(".page-head").after(el("aside", { class: "demo-banner" },
@@ -1046,6 +1099,7 @@
   $("#subtitle").textContent = (MULTI ? `${CARDS.length} cards · ` : "") + `${legs.length} legs from ${fmtDate(parse(minDate))} to ${fmtDate(parse(maxDate))} · ${D.rows} rows in ${D.history} · built ${D.generated.replace("T", " ")}` +
     (unverified ? ` · ${unverified} auto-matched stop${unverified === 1 ? "" : "s"} to verify (make review-stops)` : "");
   showUpdateStatus(window.UPDATE_STATUS);
+  setupSync();
   readHash();
   setupFilters();
   initMap();

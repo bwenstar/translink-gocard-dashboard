@@ -57,7 +57,8 @@ with fictional example data. Nothing to install.
 - **Every mode**: bus, train, ferry (CityCat and cross-river) and light rail (G:link) are detected,
   coloured and filterable. A mode you haven't used yet still shows up, with zero trips.
 - **Static dashboard**: open `dashboard/index.html` straight from disk. There's no server and no
-  build tooling, and it supports light and dark mode.
+  build tooling, and it supports light and dark mode. Served with `make serve`, it also gets a
+  **Sync now** button that downloads new trips without opening a terminal.
   - KPIs: journeys, fares, distance travelled, time on board, days travelled, longest daily
     streak, busiest day, routes used, failed touch-offs, top-ups, and **"If you'd driven"**: the
     cost and CO₂ of driving the same distance instead
@@ -248,6 +249,22 @@ or when there's been no update for more than 10 days.
 Once `data/update.log` or `data/cron.log` grows past 1 MB, the next run cuts it down to its newest
 half, starting at a run boundary, so the logs can't fill a small SD card (`--log-max-kb` to change it).
 
+### Sync from the dashboard
+
+When the dashboard is served by `make serve` (or `scripts/serve.py` on an always-on machine), its
+header has a **Sync now** button. It runs the same update as `make update` and shows its progress.
+When it's done, the page reloads with the new trips, or the header shows what went wrong.
+
+- One run at a time, and at most one a minute. A run already started by the timer or cron isn't
+  repeated: the page says so instead.
+- Login safety still applies. After a failed login the button doesn't retry until `.env` changes,
+  just like the timer.
+- It runs with `--no-desktop`, so the result appears on the page rather than as a desktop
+  notification. `GOCARD_NOTIFY_CMD` still runs if you've set it.
+- It isn't there when you open `index.html` from disk, or in the demo. Turn it off with
+  `scripts/serve.py --no-sync`. It's also off when serving on the network with `--no-auth`,
+  where anyone could press it.
+
 ### Run it weekly
 
 ```bash
@@ -327,6 +344,7 @@ are enough.
    NoNewPrivileges=true
    ProtectSystem=strict
    ProtectHome=read-only
+   ReadWritePaths=/path/to/repo/data /path/to/repo/dashboard
    PrivateTmp=true
 
    [Install]
@@ -334,10 +352,12 @@ are enough.
    ```
 
    Then open `http://<machine>:8765/` from any device on your network. The browser asks for the
-   dashboard user and password.
+   dashboard user and password. `ReadWritePaths` lets the dashboard's **Sync now** button write
+   new trips; leave it out and add `--no-sync` to `ExecStart` for a read-only dashboard.
 
 `scripts/serve.py` refuses to listen beyond localhost without `DASHBOARD_PASSWORD`, never lists
-directories, and only serves `dashboard/`. **Keep the port private:** use your home network or a
+directories, and only serves `dashboard/`. Its one other address, `/api/sync`, is for the Sync
+button: it needs the same password, and it only accepts requests from the dashboard's own page. **Keep the port private:** use your home network or a
 VPN like Tailscale, and don't port-forward it or put it behind Tailscale Funnel or similar, which
 would publish your travel history. The password is sent with every request over plain HTTP, which
 is fine on your own network but not over the internet.
@@ -516,6 +536,8 @@ grep -rnE "https?://|requests\.|urlopen" scripts dashboard
 Your trip data (`data.js`) is read by the browser from disk and never leaves your computer. If
 you run `scripts/serve.py` on a home server, it goes only to browsers on your network that have
 the dashboard password (see [Run it on an always-on machine](#run-it-on-an-always-on-machine-raspberry-pi-home-server)).
+Served without a password on localhost, it answers only requests addressed to `localhost` or
+`127.0.0.1`, so a web page can't reach it by pointing its own domain name at your computer (DNS rebinding).
 The one thing worth knowing: map tile requests reveal to Esri which area you're looking at, like
 any web map. `build.py`, `history.py` and `routes.py` make no network requests.
 
@@ -561,7 +583,7 @@ them on every push (Python 3.10 and 3.14).
 | `test_make_example.py` | The example generator: real-looking CSV, consistent balances, same output for the same seed |
 | `test_cards.py` | Several go cards: `.env` numbering and labels, card 2 logging in with its own credentials into its own files, `make update` fetching each card then building once, one card's failed login pausing only that card, and journeys never chaining across cards |
 | `test_review_stops.py` | Stop review: guesses are confirmed (including a station whose platforms were used), corrected only with 2+ agreeing rides, mixed or missing evidence is left for you, and a dry run changes nothing |
-| `test_serve.py` | The dashboard server: the right user and password are needed, it won't serve on the network without a password, never lists directories, and can't be tricked into serving files outside `dashboard/` |
+| `test_serve.py` | The dashboard server: the right user and password are needed, it won't serve on the network without a password, never lists directories, and can't be tricked into serving files outside `dashboard/`. Without a password on localhost, other host names are refused. The Sync endpoint: runs the update and reports its result through the same filter as `status.js`, one run at a time with a cooldown, password needed, cross-site posts refused, and 404 when it's off |
 | `test_update.py` | `make update`: step order, first runs, the timetable refresh. A failed login pauses later runs until `.env` changes. Failure kinds match fetch_history's real messages, crashes are still notified, only one run at a time, the notify command and the timer units. |
 
 The safety rules are checked against deliberate breakage. Disabling any one of them (the login-form

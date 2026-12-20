@@ -171,6 +171,12 @@ CSV columns: `Date,Time,From,Time,To,Fare,Credit,Balance` (note the duplicate `T
       `scripts/serve.py` as a systemd service, password-protected (HTTP Basic, refuses
       non-localhost without a password), LAN/VPN only. Pi 3: build ~4 s; cold route cache
       ~100 s / 166 MB. Docker not used (32-bit Pi 3, 1 GB).
+- [x] **Sync now button** on the served dashboard: `POST /api/sync` makes `serve.py` run
+      `update.py --no-desktop` (one at a time, 60 s cooldown), and `GET /api/sync` gives its latest
+      output line and the filtered `last-update.json`. The page reloads when its own run has
+      written a result. JSON content type plus an Origin check stop cross-site posts. Unauthenticated
+      localhost refuses non-loopback Host headers (DNS rebinding). Off with `--no-sync` and with
+      `--no-auth` on the network. The Pi unit needs `ReadWritePaths` for `data/` and `dashboard/`.
 - [x] `make serve`, a local web server for the dashboard. The privacy-scrubbed public version is
       covered by the fictional-data demo on GitHub Pages.
 
@@ -292,7 +298,7 @@ and the catch. Tick them off, or move them into a phase, as they land.
 
 ```bash
 make update          # timetable refresh (when stale) + new trips for every card + rebuild
-make serve           # http://localhost:8000 (scripts/serve.py; password needed beyond localhost)
+make serve           # http://localhost:8000 with a Sync now button (password needed beyond localhost)
 make schedule        # weekly systemd timer on a desktop; on a server, see README's cron line
 make review-stops    # check stop guesses against the timetable (ARGS=--apply to save)
 make check-site      # does go card online still match docs/site-contract.json?
